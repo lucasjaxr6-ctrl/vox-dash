@@ -267,56 +267,67 @@ export function Funnel({ stages }: { stages: FunnelStage[] }) {
     -1,
   );
 
+  // Funil HORIZONTAL: cada etapa é um trecho que afina até a altura da
+  // seguinte. A altura segue a % do total, com um piso para a última etapa
+  // continuar legível (o número fica dentro dela).
+  const FLOOR = 24;
+  const hOf = (v: number) => (base > 0 ? FLOOR + ((100 - FLOOR) * v) / base : FLOOR);
+  const edges = steps.map((s) => hOf(s.value));
+  edges.push(edges[n - 1]);
+  const GAP = 0.9;
+  const seg = (i: number) => {
+    const x0 = i * 100 + (i ? GAP : 0);
+    const x1 = (i + 1) * 100 - (i < n - 1 ? GAP : 0);
+    const ea = edges[i];
+    const eb = edges[i + 1];
+    const m = (x0 + x1) / 2;
+    const t0 = 50 - ea / 2, t1 = 50 - eb / 2, b0 = 50 + ea / 2, b1 = 50 + eb / 2;
+    return `M${x0},${t0} C${m},${t0} ${m},${t1} ${x1},${t1} L${x1},${b1} C${m},${b1} ${m},${b0} ${x0},${b0} Z`;
+  };
+  // Rampa da cor da marca: a entrada cheia, clareando até a compra.
+  const tone = (i: number) => `color-mix(in oklab, var(--viz-accent) ${Math.round(100 - (55 * i) / Math.max(1, n - 1))}%, transparent)`;
+
   return (
     <div className="flex flex-1 flex-col justify-end">
-      <div className="relative" style={{ height: PLOT + HEADROOM }} aria-hidden>
-        <div className="grid h-full" style={cols}>
-          {steps.map((s, i) => {
-            // Rampa ordinal da cor da marca: a entrada clara, a compra cheia.
-            const tone = s.done ? "var(--viz-accent)" : `color-mix(in oklab, var(--viz-accent) ${Math.round(38 + (47 * i) / Math.max(1, n - 2))}%, transparent)`;
-            // Um fio mínimo para quem tem valor não sumir ao lado da primeira.
-            const h = s.value > 0 ? Math.max(s.pct, 1.5) : 0;
-            return (
-              <div key={s.label} className="relative flex justify-center">
-                <span
-                  className="absolute bottom-0 whitespace-nowrap text-[14px] font-semibold leading-none tabular-nums text-hi transition-transform duration-[420ms] ease-fluid"
-                  style={{ transform: `translateY(-${(h / 100) * PLOT + 8}px)` }}
-                >
-                  <AnimatedNumber value={s.value} />
-                </span>
-                <div className="absolute bottom-0 w-6" style={{ height: PLOT }}>
-                  <div
-                    className={`absolute inset-0 ${BAR_MOTION}`}
-                    style={{
-                      background: tone,
-                      clipPath: `inset(${100 - h}% 0 0 0 round 4px 4px 0 0)`,
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Passagem de uma etapa para a outra, no vão entre as colunas. */}
-        {steps.slice(1).map((s, j) => (
-          <span
-            key={s.label}
-            className="absolute bottom-2 flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap text-[12px] tabular-nums text-low"
-            style={{ left: `${((j + 1) / n) * 100}%` }}
-          >
-            {s.conv === null ? "—" : <AnimatedNumber value={s.conv} format="pct" />}
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="hidden text-dim xl:block">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </span>
-        ))}
-
-        {/* Linha de base: as colunas nascem dela. */}
-        <div className="absolute inset-x-0 bottom-0 h-px bg-line" />
+      {/* Passagem de uma etapa para a outra, sobre cada divisa. */}
+      <div className="relative h-7" aria-hidden>
+        {steps.slice(1).map((s, j) => {
+          const ruim = j + 1 === worst;
+          return (
+            <span
+              key={s.label}
+              className={`absolute top-0 flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium tabular-nums ring-1 ${
+                ruim ? "bg-rose-500/10 text-rose-600 ring-rose-500/30 dark:text-rose-400" : "bg-soft text-low ring-line"
+              }`}
+              style={{ left: `${((j + 1) / n) * 100}%` }}
+            >
+              {s.conv === null ? "—" : <AnimatedNumber value={s.conv} format="pct" />}
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="hidden sm:block">
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+            </span>
+          );
+        })}
       </div>
 
-      <div className="mt-3 grid gap-x-1" style={cols} aria-hidden>
+      <div className="relative mt-1.5 h-[140px] sm:h-[170px]" aria-hidden>
+        <svg viewBox={`0 0 ${n * 100} 100`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+          {steps.map((s, i) => (
+            <path key={s.label} d={seg(i)} fill={tone(i)} style={{ transition: "d 420ms cubic-bezier(.2,.8,.2,1)" }} />
+          ))}
+        </svg>
+        <div className="absolute inset-0 grid" style={cols}>
+          {steps.map((s) => (
+            <div key={s.label} className="flex items-center justify-center">
+              <span className="text-[14px] font-semibold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,.35)] sm:text-[17px]">
+                <AnimatedNumber value={s.value} />
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-x-1" style={cols} aria-hidden>
         {steps.map((s, i) => (
           <div key={s.label} className="min-w-0 text-center" title={s.label}>
             <div className="truncate text-[11px] font-medium text-mid sm:text-[12.5px]">{s.short ?? s.label}</div>
@@ -329,7 +340,7 @@ export function Funnel({ stages }: { stages: FunnelStage[] }) {
               }`}
             >
               {i === 0 ? (
-                " "
+                " "
               ) : s.drop > 0 ? (
                 <>
                   −<AnimatedNumber value={s.drop} />
