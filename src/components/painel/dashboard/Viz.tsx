@@ -289,72 +289,71 @@ export function Funnel({ stages }: { stages: FunnelStage[] }) {
 
   return (
     <div className="flex flex-1 flex-col justify-end">
-      {/* Passagem de uma etapa para a outra, sobre cada divisa. */}
-      <div className="relative h-7" aria-hidden>
-        {steps.slice(1).map((s, j) => {
-          const ruim = j + 1 === worst;
-          return (
-            <span
-              key={s.label}
-              className={`absolute top-0 flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium tabular-nums ring-1 ${
-                ruim ? "bg-rose-500/10 text-rose-600 ring-rose-500/30 dark:text-rose-400" : "bg-soft text-low ring-line"
-              }`}
-              style={{ left: `${((j + 1) / n) * 100}%` }}
-            >
-              {s.conv === null ? "—" : <AnimatedNumber value={s.conv} format="pct" />}
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="hidden sm:block">
-                <path d="M9 6l6 6-6 6" />
-              </svg>
-            </span>
-          );
-        })}
+      {/* Nome de cada etapa, em cima do trecho dela. */}
+      <div className="grid gap-x-1" style={cols} aria-hidden>
+        {steps.map((s) => (
+          <div key={s.label} className="min-w-0 truncate text-center text-[10.5px] font-semibold tracking-tight text-hi sm:text-[14px] sm:tracking-normal" title={s.label}>
+            {s.short ?? s.label}
+          </div>
+        ))}
       </div>
 
-      <div className="relative mt-1.5 h-[140px] sm:h-[170px]" aria-hidden>
+      <div className="relative mb-8 mt-3 h-[140px] sm:mb-0 sm:h-[170px]" aria-hidden>
         <svg viewBox={`0 0 ${n * 100} 100`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           {steps.map((s, i) => (
             <path key={s.label} d={seg(i)} fill={tone(i)} style={{ transition: "d 420ms cubic-bezier(.2,.8,.2,1)" }} />
           ))}
         </svg>
         <div className="absolute inset-0 grid" style={cols}>
-          {steps.map((s) => (
-            <div key={s.label} className="flex items-center justify-center">
-              <span className="text-[14px] font-semibold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,.35)] sm:text-[17px]">
+          {steps.map((s, i) => (
+            <div
+              key={s.label}
+              tabIndex={0}
+              className="group/etapa relative flex cursor-default items-center justify-center outline-none"
+            >
+              <span className="text-[14px] font-semibold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,.35)] transition-transform group-hover/etapa:scale-110 sm:text-[17px]">
                 <AnimatedNumber value={s.value} />
               </span>
+              {/* Detalhes da etapa: só ao passar o mouse (ou tocar). */}
+              <div
+                className={`pointer-events-none absolute top-full z-20 mt-2 w-max min-w-[140px] rounded-xl bg-raised px-3 py-2.5 text-left opacity-0 shadow-lg ring-1 ring-line transition-opacity duration-150 group-hover/etapa:opacity-100 group-focus-visible/etapa:opacity-100 ${
+                  i === 0 ? "left-0" : i === n - 1 ? "right-0" : "left-1/2 -translate-x-1/2"
+                }`}
+              >
+                <div className="text-[12.5px] font-semibold text-hi">{s.label}</div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-4 text-[12px]">
+                  <span className="text-low">Do total</span>
+                  <span className="font-semibold tabular-nums text-hi">{base > 0 ? `${Math.round(s.pct)}%` : "—"}</span>
+                </div>
+                {i > 0 && (
+                  <div className="mt-1 flex items-baseline justify-between gap-4 text-[12px]">
+                    <span className="text-low">Saíram aqui</span>
+                    <span className={`font-semibold tabular-nums ${i === worst ? "text-rose-600 dark:text-rose-400" : "text-hi"}`}>
+                      {s.drop > 0 ? `−${s.drop.toLocaleString("pt-BR")}` : "—"}
+                    </span>
+                  </div>
+                )}
+                {i === worst && <div className="mt-1.5 text-[11.5px] font-semibold text-rose-600 dark:text-rose-400">Maior perda do funil</div>}
+              </div>
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="mt-4 grid gap-x-1" style={cols} aria-hidden>
-        {steps.map((s, i) => (
-          <div key={s.label} className="min-w-0 text-center" title={s.label}>
-            <div className="truncate text-[11px] font-medium text-mid sm:text-[12.5px]">{s.short ?? s.label}</div>
-            <div className="mt-0.5 text-[12px] tabular-nums text-low">
-              {base > 0 ? <AnimatedNumber value={s.pct} format="pct" /> : "—"}
-            </div>
-            <div
-              className={`mt-1 whitespace-nowrap text-[12px] tabular-nums ${
-                i === worst ? "font-medium text-rose-600 dark:text-rose-400" : "text-low"
+        {/* Passagem de uma etapa para a outra: elipse sobre cada divisa. */}
+        {steps.slice(1).map((s, j) => {
+          const ruim = j + 1 === worst;
+          return (
+            <span
+              key={s.label}
+              className={`absolute top-full z-[1] mt-2 flex min-w-[42px] -translate-x-1/2 items-center justify-center rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,.25)] ring-2 sm:top-1/2 sm:mt-0 sm:min-w-[54px] sm:-translate-y-1/2 sm:px-2.5 sm:py-1 sm:text-[12px] ${
+                ruim ? "bg-rose-500 text-white ring-card" : "bg-card text-hi ring-card"
               }`}
+              style={{ left: `${((j + 1) / n) * 100}%` }}
+              title={`${Math.round(s.conv ?? 0)}% de quem estava em ${steps[j].short ?? steps[j].label} chegou em ${s.short ?? s.label}`}
             >
-              {i === 0 ? (
-                " "
-              ) : s.drop > 0 ? (
-                <>
-                  −<AnimatedNumber value={s.drop} />
-                  <span className="hidden xl:inline"> saíram</span>
-                </>
-              ) : (
-                "—"
-              )}
-            </div>
-            {i === worst && (
-              <div className="whitespace-nowrap text-[11.5px] font-medium text-rose-600 dark:text-rose-400">maior perda</div>
-            )}
-          </div>
-        ))}
+              {s.conv === null ? "—" : <AnimatedNumber value={s.conv} format="pct" />}
+            </span>
+          );
+        })}
       </div>
 
       <table className="sr-only">
